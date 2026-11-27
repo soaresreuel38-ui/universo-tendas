@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ProductPlaceholder } from "@/components/products/ProductImage";
 import { track } from "@/lib/analytics";
-import { fmtDate, fmtTime, money, whatsappLink } from "@/lib/format";
+import { fmtDate, fmtTime, whatsappLink } from "@/lib/format";
 import { publicPhotoUrl } from "@/lib/public-urls";
 import type { RentalView } from "@/server/public-rental-view";
 
@@ -59,7 +59,6 @@ export function ReservationView({ rental, reference, fresh = false }: { rental: 
               <p className="text-[17px] font-semibold leading-snug tracking-[-0.01em] tracking-[0.01em]">{i.name}</p>
               <p className="text-[13px] text-night/55">
                 {i.quantity} {i.quantity === 1 ? "unidade" : "unidades"}
-                {i.unitPriceCents != null ? ` · ${money(i.unitPriceCents)} por unidade${view.days ? ` (${view.days} ${view.days === 1 ? "diária" : "diárias"})` : ""}` : " · Valor a consultar"}
               </p>
             </div>
           </div>
@@ -71,13 +70,7 @@ export function ReservationView({ rental, reference, fresh = false }: { rental: 
         {view.address ? <Line label="Local">{view.address}{view.eventNotes ? <span className="block text-night/55">Obs.: {view.eventNotes}</span> : null}</Line> : null}
         <Line label="Quantidade">{qty} {qty === 1 ? "unidade" : "unidades"}</Line>
         <Line label="Contrato">{view.contract ? `#${view.contract.number} · ${view.contract.status}` : "Será enviado pela equipe após a confirmação."}</Line>
-        <Line label="Pagamento">
-          {view.pricePending ? "Valor a consultar" : view.totalCents > 0 ? `${money(view.paidCents)} pago de ${money(view.totalCents)}` : "A combinar com a equipe"}
-        </Line>
-        <div className="flex items-baseline justify-between px-5 py-5">
-          <span className="text-[13px] font-medium text-night/55">Total</span>
-          <span className="text-[24px] font-semibold tracking-[-0.01em]">{view.pricePending ? "Valor a consultar" : money(view.totalCents)}</span>
-        </div>
+        <Line label="Valor">Sob orçamento: a nossa equipe envia o valor pelo WhatsApp e no contrato.</Line>
       </div>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">

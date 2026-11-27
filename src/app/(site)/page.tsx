@@ -9,7 +9,7 @@ import { Photo } from "@/components/site/Photo";
 import { QUOTE_HREF, SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import { formatPhoneDisplay } from "@/lib/br-documents";
 import { EDITORIAL, editorialSrc, editorialSrcSet } from "@/lib/editorial-photos";
-import { money, whatsappLink } from "@/lib/format";
+import { whatsappLink } from "@/lib/format";
 import { prisma } from "@/server/db";
 import { photoSize } from "@/server/image-size";
 import { listPublicProducts, productPath, productPhotos } from "@/server/public-booking";
@@ -212,12 +212,11 @@ export default async function HomePage() {
             <div className="lg:col-span-7">
               {tents.length ? (
                 <>
-                  <div className="hidden grid-cols-[100px_minmax(0,1fr)_96px_140px_auto] gap-x-6 border-b border-tinta/20 pb-3 text-[12.5px] text-tinta/65 md:grid">
+                  <div className="hidden grid-cols-[100px_minmax(0,1fr)_96px_auto] gap-x-6 border-b border-tinta/20 pb-3 text-[12.5px] text-tinta/65 md:grid">
                     <span>Planta</span>
                     <span>Estrutura</span>
                     <span>Área</span>
-                    <span className="text-right">Valor por dia</span>
-                    <span className="w-[124px]" />
+                    <span className="w-[172px]" />
                   </div>
                   <ul>
                     {tents.map(({ p, dim }) => (
@@ -409,12 +408,11 @@ function TitleBlock({ rows, wa, waLabel = "Falar no WhatsApp", mapHref, compactO
   );
 }
 
-/** Linha do quadro técnico: planta em escala (tendas), nome, área, valor por dia e orçamento direto. */
+/** Linha do quadro técnico: planta em escala (tendas), nome, área e orçamento direto (sem preço: valor só por orçamento). */
 function ScheduleRow({ p, footprint, area }: { p: Product; footprint?: React.ReactNode; area?: string }) {
-  const price = p.rentalPriceCents != null ? money(p.rentalPriceCents) : null;
   return (
     <li className="group relative border-b border-tinta/12 transition-colors duration-500 hover:bg-white">
-      <div className={`grid items-center gap-x-5 gap-y-3 py-4 md:gap-x-6 ${footprint ? "grid-cols-[76px_minmax(0,1fr)_auto] md:grid-cols-[100px_minmax(0,1fr)_96px_140px_auto]" : "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_140px_auto]"}`}>
+      <div className={`grid items-center gap-x-5 gap-y-3 py-4 md:gap-x-6 ${footprint ? "grid-cols-[76px_minmax(0,1fr)] md:grid-cols-[100px_minmax(0,1fr)_96px_auto]" : "grid-cols-[minmax(0,1fr)_auto]"}`}>
         {footprint ? <div className="row-span-2 md:row-span-1">{footprint}</div> : null}
         <div className="min-w-0">
           <Link href={productPath(p)} className="text-[19px] font-semibold tracking-[-0.015em] text-tinta after:absolute after:inset-0 sm:text-[21px]">
@@ -426,21 +424,11 @@ function ScheduleRow({ p, footprint, area }: { p: Product; footprint?: React.Rea
           </p>
         </div>
         {footprint ? <span className="hidden text-[16px] tabular text-tinta/80 md:block">{area}</span> : null}
-        <p className="text-right">
-          {price ? (
-            <>
-              <span className="block text-[17px] font-semibold tabular text-tinta">{price}</span>
-              <span className="text-[12px] text-tinta/65">por dia</span>
-            </>
-          ) : (
-            <span className="text-[14px] text-tinta/65">Valor a consultar</span>
-          )}
-        </p>
         <Link
           href={`${QUOTE_HREF}?tenda=${p.slug ?? p.id}`}
-          className={`relative z-10 inline-flex h-10 w-fit items-center gap-2 rounded-[3px] border border-tinta/25 px-4 text-[14px] font-medium text-tinta transition-colors duration-300 hover:border-brand-logo hover:bg-brand-logo hover:text-white md:w-[124px] md:justify-center ${footprint ? "col-start-2 col-span-2 md:col-span-1 md:col-start-auto" : "col-span-2 md:col-span-1"}`}
+          className={`relative z-10 inline-flex h-10 w-fit items-center gap-2 rounded-[3px] border border-tinta/25 px-4 text-[14px] font-medium text-tinta transition-colors duration-300 hover:border-brand-logo hover:bg-brand-logo hover:text-white md:w-[172px] md:justify-center ${footprint ? "col-start-2 md:col-start-auto" : ""}`}
         >
-          Orçamento
+          Pedir orçamento
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>

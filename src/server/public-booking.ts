@@ -41,7 +41,7 @@ const publicSelect = {
   description: true,
   dimensions: true,
   unit: true,
-  rentalPriceCents: true,
+  // Sem preço: o site público não mostra valores (o cliente pede orçamento). O preço segue no painel e no cálculo da reserva.
   photoId: true,
   featured: true,
   updatedAt: true,

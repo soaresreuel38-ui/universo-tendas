@@ -26,7 +26,6 @@ export default async function ReservePage({ searchParams }: { searchParams: Prom
     category: p.category,
     dimensions: p.dimensions,
     unit: p.unit,
-    rentalPriceCents: p.rentalPriceCents,
     photoId: productPhotos(p)[0] ?? null,
   }));
   const initialProduct = list.find((p) => p.slug === sp.tenda?.toLowerCase() || p.id === sp.tenda)?.id ?? null;

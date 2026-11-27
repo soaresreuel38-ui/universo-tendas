@@ -7,7 +7,6 @@ import { Model3DButton } from "@/components/site/Model3DButton";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import { TrackView } from "@/components/site/TrackView";
 import { ui } from "@/components/site/ui";
-import { money } from "@/lib/format";
 import { publicPhotoUrl } from "@/lib/public-urls";
 import { prisma } from "@/server/db";
 import { findPublicProduct, productPath, productPhotos } from "@/server/public-booking";
@@ -56,7 +55,6 @@ export default async function ProductPage({ params }: Props) {
     category: p.category,
     ...(p.description ? { description: p.description } : {}),
     ...(photos.length ? { image: photos.map((id) => publicPhotoUrl(id)) } : {}),
-    ...(p.rentalPriceCents != null ? { offers: { "@type": "Offer", priceCurrency: "BRL", price: (p.rentalPriceCents / 100).toFixed(2) } } : {}),
   };
 
   return (
@@ -72,19 +70,10 @@ export default async function ProductPage({ params }: Props) {
             <Link href={`/tendas?categoria=${encodeURIComponent(p.category)}`} className="hover:text-night">{p.category}</Link>
           </nav>
 
-          {/* Nome e preço logo acima da fotografia */}
+          {/* Nome logo acima da fotografia (sem preço: valor só por orçamento) */}
           <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
             <h1 className={`${ui.h1} max-w-[18ch] [text-wrap:balance]`}>{p.name}</h1>
-            <p className="pb-1.5 text-[17px] text-night">
-              {p.rentalPriceCents != null ? (
-                <>
-                  <span className="text-[24px] font-semibold tracking-[-0.01em]">{money(p.rentalPriceCents)}</span>{" "}
-                  <span className="text-night/55">por dia, por {p.unit === "un" ? "unidade" : p.unit}</span>
-                </>
-              ) : (
-                <span className="text-[19px] font-medium text-night/70">Valor a consultar</span>
-              )}
-            </p>
+            <p className="pb-1.5 text-[17px] font-medium text-night/70">Valor sob orçamento</p>
           </div>
 
           {/* A fotografia como protagonista */}

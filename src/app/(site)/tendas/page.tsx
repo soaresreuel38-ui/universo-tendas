@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site/SiteChrome";
 import { ui } from "@/components/site/ui";
 import { checkEventDates } from "@/lib/booking";
 import { KIND_LABEL } from "@/lib/domain";
-import { fmtDate, money } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { startOfDay } from "@/lib/time";
 import { prisma } from "@/server/db";
 import { listPublicProducts, productPath, productPhotos, publicAvailability } from "@/server/public-booking";
@@ -153,15 +153,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                           <Link href={productPath(p)} className="hover:text-night">{p.name}</Link>
                         </h2>
                         {p.description ? <p className={`mt-2 max-w-lg text-[15.5px] leading-relaxed text-night/65 ${featured ? "line-clamp-4" : "line-clamp-2"}`}>{p.description}</p> : null}
-                        <p className="mt-3 text-[15.5px] text-night">
-                          {p.rentalPriceCents != null ? (
-                            <>
-                              {money(p.rentalPriceCents)} <span className="text-night/55">por dia</span>
-                            </>
-                          ) : (
-                            <span className="text-night/60">Valor a consultar</span>
-                          )}
-                        </p>
                         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                           <Link href={productPath(p)} className={ui.link}>Ver estrutura</Link>
                           {n !== 0 ? (

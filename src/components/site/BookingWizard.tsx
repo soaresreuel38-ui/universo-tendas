@@ -7,7 +7,7 @@ import { ProductPlaceholder } from "@/components/products/ProductImage";
 import { track } from "@/lib/analytics";
 import { checkEventDates, eventDays } from "@/lib/booking";
 import { formatCep, isValidCnpj, isValidCpf, normalizePhone, UF_LIST } from "@/lib/br-documents";
-import { fmtDate, money, onlyDigits } from "@/lib/format";
+import { fmtDate, onlyDigits } from "@/lib/format";
 import { publicPhotoUrl } from "@/lib/public-urls";
 import { addDays, startOfDay, todayKey } from "@/lib/time";
 
@@ -19,7 +19,6 @@ export type WizardProduct = {
   category: string;
   dimensions: string | null;
   unit: string;
-  rentalPriceCents: number | null;
   photoId: string | null;
 };
 
@@ -284,8 +283,6 @@ export function BookingWizard({
   }, [draft.start, draft.end, dateError, daysBefore, daysAfter]);
 
   const days = draft.start && draft.end && !dateError ? eventDays(draft.start, draft.end) : 1;
-  // Mesma regra do painel: diária × dias do evento × unidades (a margem operacional não é cobrada).
-  const total = product?.rentalPriceCents != null ? product.rentalPriceCents * days * draft.quantity : null;
   const isLast = step === STEPS.length - 1;
 
   return (
@@ -351,8 +348,7 @@ export function BookingWizard({
                       <span className="block text-[13px] font-medium text-night/45">{p.category}</span>
                       <span className="mt-1.5 block text-[17px] font-semibold leading-snug tracking-[-0.01em] tracking-[0.01em]">{p.name}</span>
                       <span className="mt-1 block text-[13px] text-night/60">
-                        {p.dimensions ? `${p.dimensions} · ` : ""}
-                        {p.rentalPriceCents != null ? `${money(p.rentalPriceCents)} / dia` : "Valor a consultar"}
+                        {p.dimensions ? `${p.dimensions} · ` : ""}Valor sob orçamento
                       </span>
                     </span>
                   </button>
@@ -509,18 +505,12 @@ export function BookingWizard({
                 <span className="block text-night/55">{draft.customer.whatsapp} · {draft.customer.email}</span>
               </Row>
               <Row label="Valor">
-                {product.rentalPriceCents != null
-                  ? `${money(product.rentalPriceCents)} / dia × ${days} ${days === 1 ? "dia" : "dias"} × ${draft.quantity} ${draft.quantity === 1 ? "unidade" : "unidades"}`
-                  : "Valor a consultar"}
+                Sob orçamento: a nossa equipe envia o valor para {days} {days === 1 ? "dia" : "dias"} de evento e {draft.quantity} {draft.quantity === 1 ? "unidade" : "unidades"}.
               </Row>
-              <div className="flex items-baseline justify-between px-5 py-5">
-                <span className="text-[13px] font-medium text-night/55">Total</span>
-                <span className="text-[24px] font-semibold tracking-[-0.01em] sm:text-[28px]">{total != null ? money(total) : "Valor a consultar"}</span>
-              </div>
             </div>
             <p className="mt-4 text-[13px] leading-relaxed text-night/55">
               Ao confirmar, a reserva é registrada no nosso sistema e as unidades ficam separadas para o período enquanto a equipe analisa o pedido.
-              {total == null ? " O valor será informado pela equipe." : ""} Taxas de entrega, quando houver, são combinadas com a equipe.
+              {" "}O valor do orçamento é informado pela equipe junto com a confirmação. Taxas de entrega, quando houver, são combinadas com a equipe.
             </p>
           </Step>
         ) : null}
@@ -538,7 +528,7 @@ export function BookingWizard({
           <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 sm:px-6">
             <div className="min-w-0 flex-1 text-[13px] leading-tight text-night/60">
               {isLast ? (
-                <span className="block text-[18px] font-semibold text-night">{total != null ? money(total) : "Valor a consultar"}</span>
+                <span className="block text-[16px] font-semibold text-night">Pedido de orçamento</span>
               ) : (
                 <span className="block truncate">{STEPS[step]}</span>
               )}
