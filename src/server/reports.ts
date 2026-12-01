@@ -1,12 +1,27 @@
 import "server-only";
-import { CONTRACT_STATUS_LABEL, MOVEMENT_LABEL, RENTAL_STATUS_LABEL, effectiveContractStatus, effectiveStatus } from "@/lib/domain";
+import { CONTRACT_STATUS_LABEL, MOVEMENT_LABEL, PAYMENT_METHOD_LABEL, RENTAL_STATUS_LABEL, effectiveContractStatus, effectiveStatus } from "@/lib/domain";
 import { fmtDateTime, seq } from "@/lib/format";
-import { DATE_KEY_RE, addDays, startOfDay, startOfMonthKey, startOfWeekKey, todayKey } from "@/lib/time";
+import { DATE_KEY_RE, addDays, addMonths, startOfDay, startOfMonthKey, startOfWeekKey, todayKey } from "@/lib/time";
 import { prisma } from "./db";
 
-export type Period = { key: string; from: string; to: string; start: Date; end: Date; label: string };
+export type Period = { key: string; from: string; to: string; start: Date; end: Date; label: string; month: string | null };
 
-export function resolvePeriod(p?: string, de?: string, ate?: string): Period {
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** "2026-11" → "Novembro de 2026" */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return `${MONTHS[m - 1]} de ${y}`;
+}
+
+/** Mês vizinho no formato "AAAA-MM". */
+export function shiftMonth(month: string, delta: number): string {
+  return addMonths(`${month}-01`, delta).slice(0, 7);
+}
+
+/** `mes` (AAAA-MM) escolhe qual mês mostrar no período "Mês"; sem ele, o mês atual. */
+export function resolvePeriod(p?: string, de?: string, ate?: string, mes?: string): Period {
   const today = todayKey();
   let from = today;
   let to = today;
@@ -21,19 +36,27 @@ export function resolvePeriod(p?: string, de?: string, ate?: string): Period {
     to = ate;
   } else {
     key = "mes";
-    from = startOfMonthKey(today);
-    const [y, m] = from.split("-").map(Number);
-    to = addDays(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`, -1);
+    from = mes && MONTH_RE.test(mes) ? `${mes}-01` : startOfMonthKey(today);
+    to = addDays(addMonths(from, 1), -1);
   }
   const f = (k: string) => k.split("-").reverse().join("/");
-  return { key, from, to, start: startOfDay(from), end: startOfDay(addDays(to, 1)), label: from === to ? f(from) : `${f(from)} a ${f(to)}` };
+  const month = key === "mes" ? from.slice(0, 7) : null;
+  return {
+    key,
+    from,
+    to,
+    start: startOfDay(from),
+    end: startOfDay(addDays(to, 1)),
+    label: month ? `${monthLabel(month)} (${f(from)} a ${f(to)})` : from === to ? f(from) : `${f(from)} a ${f(to)}`,
+    month,
+  };
 }
 
 const BILLABLE = { notIn: ["ORCAMENTO", "CANCELADA"] as ("ORCAMENTO" | "CANCELADA")[] };
 
 export async function reportData(period: Period) {
   const range = { gte: period.start, lt: period.end };
-  const [rentals, sales, movements, topRented, topSold, maintenanceOpen, losses, contracts, damages] = await Promise.all([
+  const [rentals, sales, movements, topRented, topSold, maintenanceOpen, losses, contracts, damages, launched, payments] = await Promise.all([
     prisma.rental.findMany({
       where: { departureAt: range, status: BILLABLE },
       include: { customer: { select: { name: true } }, items: { include: { product: { select: { name: true } } } } },
@@ -85,6 +108,21 @@ export async function reportData(period: Period) {
       },
       orderBy: { createdAt: "asc" },
     }),
+    // Tudo o que foi lançado no período, pela data de cadastro (inclui orçamentos e canceladas).
+    prisma.rental.findMany({
+      where: { createdAt: range },
+      include: { customer: { select: { name: true } }, createdBy: { select: { name: true } }, items: { include: { product: { select: { name: true } } } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.payment.findMany({
+      where: { paidAt: range },
+      include: {
+        user: { select: { name: true } },
+        rental: { select: { id: true, number: true, customer: { select: { name: true } } } },
+        sale: { select: { id: true, number: true, customerName: true, customer: { select: { name: true } } } },
+      },
+      orderBy: { paidAt: "asc" },
+    }),
   ]);
 
   const productIds = [...new Set([...topRented.map((t) => t.productId), ...topSold.map((t) => t.productId)])];
@@ -135,6 +173,9 @@ export async function reportData(period: Period) {
     losses,
     contracts,
     damages,
+    launched,
+    payments,
+    paymentsTotal: payments.reduce((s, p) => s + p.amountCents, 0),
     customers: [...customers.values()].sort((a, b) => b.total - a.total),
     rentalRevenue: rentals.reduce((s, r) => s + r.totalCents, 0),
     saleRevenue: sales.filter((s) => s.status === "CONCLUIDA").reduce((s, x) => s + x.totalCents, 0),
@@ -248,6 +289,38 @@ export function reportTable(kind: string, d: ReportData): { name: string; header
           x.reportedBy.name,
         ]),
       };
+    case "lancamentos":
+      return {
+        name: "locacoes-lancadas",
+        header: ["Nº", "Lançada em", "Origem", "Lançada por", "Cliente", "Evento", "Saída", "Retorno previsto", "Status", "Produtos", "Valor (R$)"],
+        rows: d.launched.map((r) => [
+          seq(r.number),
+          fmtDateTime(r.createdAt),
+          r.source === "SITE" ? "Site" : "Painel",
+          r.createdBy?.name ?? "",
+          r.customer.name,
+          r.eventName,
+          fmtDateTime(r.departureAt),
+          fmtDateTime(r.expectedReturnAt),
+          RENTAL_STATUS_LABEL[effectiveStatus(r)],
+          r.items.map((i) => `${i.quantity} ${i.product.name}`).join(", "),
+          money(r.totalCents),
+        ]),
+      };
+    case "pagamentos":
+      return {
+        name: "pagamentos",
+        header: ["Data", "Referência", "Cliente", "Forma", "Valor (R$)", "Registrado por", "Observação"],
+        rows: d.payments.map((p) => [
+          fmtDateTime(p.paidAt),
+          p.rental ? `Locação #${seq(p.rental.number)}` : p.sale ? `Venda #${seq(p.sale.number)}` : "",
+          p.rental?.customer.name ?? p.sale?.customer?.name ?? p.sale?.customerName ?? "",
+          PAYMENT_METHOD_LABEL[p.method],
+          money(p.amountCents),
+          p.user.name,
+          p.notes ?? "",
+        ]),
+      };
     case "clientes":
       return { name: "clientes", header: ["Cliente", "Locações", "Compras", "Total (R$)"], rows: d.customers.map((c) => [c.name, c.rentals, c.sales, money(c.total)]) };
     default:
@@ -255,12 +328,57 @@ export function reportTable(kind: string, d: ReportData): { name: string; header
   }
 }
 
-export function toCsv(header: string[], rows: Array<Array<string | number>>): string {
+/** Ordem das seções no relatório completo (um arquivo só). */
+export const FULL_REPORT_SECTIONS: Array<[string, string]> = [
+  ["lancamentos", "Locações lançadas no período (todas, inclusive orçamentos e canceladas)"],
+  ["locacoes", "Locações com saída no período (faturamento)"],
+  ["vendas", "Vendas"],
+  ["pagamentos", "Pagamentos recebidos"],
+  ["contratos", "Contratos emitidos"],
+  ["movimentacoes", "Movimentações de estoque"],
+  ["mais-alugados", "Produtos mais alugados"],
+  ["mais-vendidos", "Produtos mais vendidos"],
+  ["clientes", "Clientes"],
+  ["danos", "Ocorrências de danos"],
+  ["perdas", "Produtos perdidos / danificados"],
+  ["manutencao", "Produtos em manutenção (situação atual)"],
+];
+
+/** Relatório completo do período: resumo + todas as seções, separadas por título, em um único CSV. */
+export function fullReport(d: ReportData, period: Period): { name: string; csv: string } {
+  const lines: Array<Array<string | number>> = [
+    ["Relatório completo — Universo Tendas"],
+    ["Período", period.label],
+    [],
+    ["Resumo"],
+    ["Locações lançadas no período", d.launched.length],
+    ["Locações com saída no período", d.rentals.length],
+    ["Faturamento locações (R$)", money(d.rentalRevenue)],
+    ["Vendas concluídas", d.sales.filter((s) => s.status === "CONCLUIDA").length],
+    ["Faturamento vendas (R$)", money(d.saleRevenue)],
+    ["Pagamentos recebidos (R$)", money(d.paymentsTotal)],
+    ["Contratos emitidos", d.contracts.length],
+    ["Movimentações de estoque", d.movements.length],
+  ];
+  for (const [kind, title] of FULL_REPORT_SECTIONS) {
+    const t = reportTable(kind, d);
+    if (!t) continue;
+    lines.push([], [`${title} (${t.rows.length})`], t.header, ...(t.rows.length ? t.rows : [["Nenhum registro no período."]]));
+  }
+  return { name: "relatorio-completo", csv: csvText(lines) };
+}
+
+function csvText(rows: Array<Array<string | number>>): string {
   const esc = (v: string | number) => {
     let s = String(v);
     // Evita injeção de fórmulas ao abrir no Excel.
     if (/^[=+\-@\t\r]/.test(s) && typeof v === "string") s = `'${s}`;
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return "﻿" + [header, ...rows].map((r) => r.map(esc).join(";")).join("\r\n");
+  return "\uFEFF" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
 }
+
+export function toCsv(header: string[], rows: Array<Array<string | number>>): string {
+  return csvText([header, ...rows]);
+}
+
