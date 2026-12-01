@@ -8,7 +8,7 @@ import { DataTable, PageHeader, Section, Stat } from "@/components/ui/primitives
 import { MOVEMENT_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/domain";
 import { fmtDateTime, money, seq } from "@/lib/format";
 import { requirePermission } from "@/server/auth/session";
-import { monthLabel, reportData, resolvePeriod, shiftMonth } from "@/server/reports";
+import { launchReport, monthLabel, reportData, resolvePeriod, shiftMonth } from "@/server/reports";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -39,7 +39,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   await requirePermission("report.view");
   const sp = await searchParams;
   const period = resolvePeriod(sp.periodo, sp.de, sp.ate, sp.mes);
-  const d = await reportData(period);
+  const [d, l] = await Promise.all([reportData(period), launchReport(period)]);
   const qs = `periodo=${period.key}&de=${period.from}&ate=${period.to}${period.month ? `&mes=${period.month}` : ""}`;
   const monthHref = (m: string) => `/admin/relatorios?periodo=mes&mes=${m}`;
   return (
@@ -48,9 +48,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         title="Relatórios"
         description={`Período: ${period.label}`}
         actions={
-          <a href={`/api/relatorios/completo?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-white hover:bg-ink-soft">
-            <Icon name="download" className="h-4 w-4" /> Baixar relatório completo
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href={`/api/relatorios/completo?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-3 text-sm font-medium text-graphite hover:bg-paper">
+              <Icon name="download" className="h-4 w-4" /> Planilha completa (Excel)
+            </a>
+            <a href={`/api/relatorios/lancamentos-pdf?${qs}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-medium text-white hover:bg-ink-soft">
+              <Icon name="download" className="h-4 w-4" /> Relatório de lançamentos (PDF)
+            </a>
+          </div>
         }
       />
       {period.month ? (
@@ -95,11 +100,41 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </form>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Faturamento locações" value={money(d.rentalRevenue)} hint={`${d.rentals.length} locação(ões) com saída no período`} tone="accent" />
+        <Stat label="Total geral (lançamentos)" value={money(l.net)} hint={`${l.count} lançamento(s)${l.reversals.length ? ` · ${l.reversals.length} cancelado(s)` : ""}`} tone="accent" />
+        <Stat label="Faturamento locações" value={money(d.rentalRevenue)} hint={`${d.rentals.length} locação(ões) com saída no período`} />
         <Stat label="Faturamento vendas" value={money(d.saleRevenue)} hint={`${d.sales.filter((s) => s.status === "CONCLUIDA").length} venda(s)`} tone="ok" />
-        <Stat label="Pagamentos recebidos" value={money(d.paymentsTotal)} hint={`${d.payments.length} pagamento(s) · ${d.launched.length} locação(ões) lançada(s)`} />
-        <Stat label="Perdas/danos" value={d.losses.reduce((s, m) => s + m.quantity, 0)} tone={d.losses.length ? "danger" : "neutral"} hint="itens no período" />
+        <Stat label="Pagamentos recebidos" value={money(d.paymentsTotal)} hint={`${d.payments.length} pagamento(s)`} />
       </div>
+
+      <Section
+        title={`Lançamentos do período (${l.count})`}
+        padded={false}
+        actions={
+          <a href={`/api/relatorios/lancamentos-pdf?${qs}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted underline hover:text-graphite">
+            <Icon name="download" className="h-4 w-4" /> PDF
+          </a>
+        }
+      >
+        <DataTable
+          rows={l.launches}
+          rowKey={(x) => x.key}
+          rowHref={(x) => x.href}
+          empty="Nenhum lançamento no período."
+          columns={[
+            { header: "Lançamento", mobile: "title", cell: (x) => <>{x.kind} #{seq(x.number)}{x.canceled ? <span className="ml-1.5 text-xs text-accent">cancelada</span> : null}</> },
+            { header: "Data", cell: (x) => fmtDateTime(x.date) },
+            { header: "Cliente", cell: (x) => x.customer },
+            { header: "Lançado por", cell: (x) => x.by },
+            { header: "Valor", align: "right", cell: (x) => <span className={x.canceled ? "text-faint line-through" : ""}>{money(x.valueCents)}</span> },
+          ]}
+        />
+        <dl className="grid gap-1 border-t border-line px-5 py-4 text-sm sm:ml-auto sm:max-w-sm">
+          <div className="flex justify-between"><dt className="text-muted">Total lançamentos ({l.count})</dt><dd className="tabular">{money(l.gross)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Ticket médio</dt><dd className="tabular">{money(l.averageCents)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">Estornos / cancelados ({l.reversals.length})</dt><dd className="tabular">{l.reversalsTotal ? `− ${money(l.reversalsTotal)}` : money(0)}</dd></div>
+          <div className="mt-1 flex justify-between border-t border-ink pt-2 font-semibold"><dt className="text-ink">TOTAL GERAL</dt><dd className="tabular text-ink">{money(l.net)}</dd></div>
+        </dl>
+      </Section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Block qs={qs} title="Produtos mais alugados" tipo="mais-alugados">
@@ -130,23 +165,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           />
         </Block>
       </div>
-
-      <Block qs={qs} title={`Locações lançadas no período (${d.launched.length})`} tipo="lancamentos">
-        <DataTable
-          rows={d.launched}
-          rowKey={(r) => r.id}
-          rowHref={(r) => `/admin/locacoes/${r.id}`}
-          empty="Nenhuma locação lançada no período."
-          columns={[
-            { header: "Locação", mobile: "title", cell: (r) => <>#{seq(r.number)} — {r.eventName}</> },
-            { header: "Lançada em", cell: (r) => fmtDateTime(r.createdAt) },
-            { header: "Cliente", cell: (r) => r.customer.name },
-            { header: "Saída", cell: (r) => fmtDateTime(r.departureAt) },
-            { header: "Status", cell: (r) => <RentalStatusBadge rental={r} /> },
-            { header: "Valor", align: "right", cell: (r) => money(r.totalCents) },
-          ]}
-        />
-      </Block>
 
       <Block qs={qs} title={`Locações com saída no período (${d.rentals.length})`} tipo="locacoes">
         <DataTable

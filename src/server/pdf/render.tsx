@@ -7,7 +7,8 @@ import { fmtDateTime } from "@/lib/format";
 import { getContractTemplate } from "../contracts";
 import { prisma } from "../db";
 import type { SignatureView } from "./components";
-import { ContractPdf, QuotePdf, SaleReceiptPdf } from "./documents";
+import { ContractPdf, LaunchesPdf, QuotePdf, SaleReceiptPdf } from "./documents";
+import { monthLabel, type LaunchReport, type Period } from "../reports";
 
 async function company() {
   const t = await getContractTemplate(prisma);
@@ -120,6 +121,28 @@ export async function saleReceiptPdf(saleId: string) {
     />,
   );
   return { buffer, fileName: `venda-${String(sale.number).padStart(6, "0")}.pdf` };
+}
+
+export async function launchesPdf(period: Period, report: LaunchReport) {
+  const title = period.month ? monthLabel(period.month) : period.label;
+  const buffer = await renderToBuffer(
+    <LaunchesPdf
+      d={{
+        company: await company(),
+        title,
+        periodLabel: period.label,
+        emittedAt: new Date(),
+        rows: report.launches,
+        reversals: report.reversals,
+        count: report.count,
+        gross: report.gross,
+        averageCents: report.averageCents,
+        reversalsTotal: report.reversalsTotal,
+        net: report.net,
+      }}
+    />,
+  );
+  return { buffer, fileName: `lancamentos_${period.month ?? `${period.from}_${period.to}`}.pdf` };
 }
 
 export function pdfResponse(file: { buffer: Buffer; fileName: string }, download: boolean) {

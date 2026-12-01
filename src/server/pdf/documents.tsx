@@ -93,7 +93,7 @@ export function ContractPdf({
           dense
           lines={[
             ["Subtotal", money(c.subtotalCents)],
-            ...(c.discountCents ? ([["Desconto", `− ${money(c.discountCents)}`]] as Array<[string, string]>) : []),
+            ...(c.discountCents ? ([["Desconto", `- ${money(c.discountCents)}`]] as Array<[string, string]>) : []),
           ]}
           total={money(c.totalCents)}
         />
@@ -197,7 +197,7 @@ export function QuotePdf({ q }: { q: QuoteData }) {
         <Totals
           lines={[
             ["Subtotal", money(q.subtotalCents)],
-            ...(q.discountCents ? ([["Desconto", `− ${money(q.discountCents)}`]] as Array<[string, string]>) : []),
+            ...(q.discountCents ? ([["Desconto", `- ${money(q.discountCents)}`]] as Array<[string, string]>) : []),
           ]}
           total={money(q.totalCents)}
         />
@@ -248,7 +248,7 @@ export function SaleReceiptPdf({ r }: { r: SaleReceiptData }) {
         <Totals
           lines={[
             ["Subtotal", money(r.subtotalCents)],
-            ...(r.discountCents ? ([["Desconto", `− ${money(r.discountCents)}`]] as Array<[string, string]>) : []),
+            ...(r.discountCents ? ([["Desconto", `- ${money(r.discountCents)}`]] as Array<[string, string]>) : []),
           ]}
           total={money(r.totalCents)}
         />
@@ -265,6 +265,94 @@ export function SaleReceiptPdf({ r }: { r: SaleReceiptData }) {
           <Section title="Observações">
             <Text style={s.paragraph}>{r.notes}</Text>
           </Section>
+        ) : null}
+      </DocPage>
+    </Document>
+  );
+}
+
+// ───────────────────────── Lançamentos do período ─────────────────────────
+
+const LAUNCH_COLUMNS: Column[] = [
+  { title: "DATA", width: "13%" },
+  { title: "Nº", width: "9%" },
+  { title: "TIPO", width: "9%" },
+  { title: "CLIENTE", width: "35%" },
+  { title: "LANÇADO POR", width: "14%" },
+  { title: "ITENS", width: "6%", align: "right" },
+  { title: "VALOR", width: "14%", align: "right" },
+];
+
+export type LaunchesPdfData = {
+  company: Company;
+  title: string;
+  periodLabel: string;
+  emittedAt: Date;
+  rows: Array<{ date: Date; kind: string; number: number; customer: string; by: string; items: number; valueCents: number; canceled: boolean }>;
+  reversals: Array<{ date: Date; kind: string; number: number; customer: string; valueCents: number }>;
+  count: number;
+  gross: number;
+  averageCents: number;
+  reversalsTotal: number;
+  net: number;
+};
+
+export function LaunchesPdf({ d }: { d: LaunchesPdfData }) {
+  const ref = `Lançamentos · ${d.title}`;
+  return (
+    <Document title={`Lançamentos — ${d.title}`} author={d.company.name} subject="Lançamentos por período" language="pt-BR">
+      <DocPage company={d.company} footerRef={ref} dense>
+        <DocHeader company={d.company} docType="Lançamentos por período" docNumber={d.title} docDate={`Emitido em ${fmtDateTime(d.emittedAt)}`} dense />
+        <Text style={[s.paragraph, compact.paragraph, { marginTop: 6 }]}>Período: {d.periodLabel}</Text>
+
+        <Table
+          dense
+          columns={LAUNCH_COLUMNS}
+          rows={
+            d.rows.length
+              ? d.rows.map((r) => [
+                  fmtDate(r.date),
+                  r.canceled ? `#${seq(r.number)} *` : `#${seq(r.number)}`,
+                  r.kind,
+                  r.customer,
+                  r.by,
+                  String(r.items),
+                  money(r.valueCents),
+                ])
+              : [["", "", "", "Nenhum lançamento no período.", "", "", ""]]
+          }
+        />
+
+        <Totals
+          dense
+          lines={[
+            [`Total lançamentos (${d.count})`, money(d.gross)],
+            ["Ticket médio", money(d.averageCents)],
+            [`Estornos / cancelados (${d.reversals.length})`, d.reversalsTotal ? `- ${money(d.reversalsTotal)}` : money(0)],
+          ]}
+          total={money(d.net)}
+          label="TOTAL GERAL"
+        />
+
+        {d.reversals.length ? (
+          <Text style={s.notice}>* Cancelado depois de lançado: o valor aparece na lista e é descontado em Estornos.</Text>
+        ) : null}
+
+        {d.reversals.length ? (
+          <View wrap={false}>
+            <Text style={[s.sectionTitle, compact.sectionTitle]}>Estornos / cancelados</Text>
+            <Table
+              dense
+              columns={[
+                { title: "DATA", width: "15%" },
+                { title: "Nº", width: "12%" },
+                { title: "TIPO", width: "12%" },
+                { title: "CLIENTE", width: "43%" },
+                { title: "VALOR", width: "18%", align: "right" },
+              ]}
+              rows={d.reversals.map((r) => [fmtDate(r.date), `#${seq(r.number)}`, r.kind, r.customer, `- ${money(r.valueCents)}`])}
+            />
+          </View>
         ) : null}
       </DocPage>
     </Document>

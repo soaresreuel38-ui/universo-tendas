@@ -382,3 +382,97 @@ export function toCsv(header: string[], rows: Array<Array<string | number>>): st
   return csvText([header, ...rows]);
 }
 
+
+// ───────────────────────── Lançamentos do período (relatório simples) ─────────────────────────
+
+export type Launch = {
+  key: string;
+  date: Date;
+  kind: "Locação" | "Venda";
+  number: number;
+  href: string;
+  customer: string;
+  by: string;
+  items: number;
+  valueCents: number;
+  canceled: boolean;
+};
+
+/**
+ * Tudo o que foi lançado no período, um por linha, em ordem de data (modelo "vendas por período"):
+ * locações pela data de cadastro (orçamentos ainda não aprovados ficam de fora) e vendas pela data da venda.
+ * O que foi cancelado aparece na lista e é descontado em "Estornos"; o total geral é o líquido.
+ */
+export async function launchReport(period: Period) {
+  const range = { gte: period.start, lt: period.end };
+  const [rentals, sales] = await Promise.all([
+    prisma.rental.findMany({
+      where: { createdAt: range, status: { not: "ORCAMENTO" } },
+      select: {
+        id: true,
+        number: true,
+        createdAt: true,
+        status: true,
+        totalCents: true,
+        source: true,
+        customer: { select: { name: true } },
+        createdBy: { select: { name: true } },
+        items: { select: { quantity: true } },
+      },
+    }),
+    prisma.sale.findMany({
+      where: { soldAt: range },
+      select: {
+        id: true,
+        number: true,
+        soldAt: true,
+        status: true,
+        totalCents: true,
+        customerName: true,
+        customer: { select: { name: true } },
+        user: { select: { name: true } },
+        items: { select: { quantity: true } },
+      },
+    }),
+  ]);
+  const launches: Launch[] = [
+    ...rentals.map((r) => ({
+      key: `r-${r.id}`,
+      date: r.createdAt,
+      kind: "Locação" as const,
+      number: r.number,
+      href: `/admin/locacoes/${r.id}`,
+      customer: r.customer.name,
+      by: r.createdBy?.name ?? (r.source === "SITE" ? "Site" : "—"),
+      items: r.items.reduce((s, i) => s + i.quantity, 0),
+      valueCents: r.totalCents,
+      canceled: r.status === "CANCELADA",
+    })),
+    ...sales.map((s) => ({
+      key: `s-${s.id}`,
+      date: s.soldAt,
+      kind: "Venda" as const,
+      number: s.number,
+      href: `/admin/vendas/${s.id}`,
+      customer: s.customer?.name ?? s.customerName ?? "Venda avulsa",
+      by: s.user.name,
+      items: s.items.reduce((sum, i) => sum + i.quantity, 0),
+      valueCents: s.totalCents,
+      canceled: s.status === "CANCELADA",
+    })),
+  ].sort((a, b) => a.date.getTime() - b.date.getTime() || a.number - b.number);
+  const gross = launches.reduce((s, l) => s + l.valueCents, 0);
+  const reversals = launches.filter((l) => l.canceled);
+  const reversalsTotal = reversals.reduce((s, l) => s + l.valueCents, 0);
+  return {
+    launches,
+    reversals,
+    count: launches.length,
+    gross,
+    averageCents: launches.length ? Math.round(gross / launches.length) : 0,
+    reversalsTotal,
+    net: gross - reversalsTotal,
+  };
+}
+
+export type LaunchReport = Awaited<ReturnType<typeof launchReport>>;

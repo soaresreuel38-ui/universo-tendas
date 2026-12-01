@@ -220,7 +220,7 @@ export function Table({ columns, rows, dense = false }: { columns: Column[]; row
   );
 }
 
-export function Totals({ lines, total, dense = false }: { lines: Array<[string, string]>; total: string; dense?: boolean }) {
+export function Totals({ lines, total, label = "TOTAL", dense = false }: { lines: Array<[string, string]>; total: string; label?: string; dense?: boolean }) {
   return (
     <View style={dense ? [s.totals, compact.totals] : s.totals} wrap={false}>
       {lines.map(([l, v]) => (
@@ -230,7 +230,7 @@ export function Totals({ lines, total, dense = false }: { lines: Array<[string, 
         </View>
       ))}
       <View style={s.grandTotal}>
-        <Text style={s.grandLabel}>TOTAL</Text>
+        <Text style={s.grandLabel}>{label}</Text>
         <Text style={s.grandValue}>{total}</Text>
       </View>
     </View>
