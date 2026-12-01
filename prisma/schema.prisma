@@ -154,6 +154,8 @@ model Customer {
   contactName String?
   /// CPF ou CNPJ.
   document    String?
+  /// Inscrição estadual (IE) — empresas que têm; aparece no contrato.
+  stateRegistration String?
   phone       String?
   whatsapp    String?
   email       String?

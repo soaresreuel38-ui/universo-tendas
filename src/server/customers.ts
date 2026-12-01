@@ -7,6 +7,7 @@ export type CustomerInput = {
   contactName?: string | null;
   name: string;
   document?: string | null;
+  stateRegistration?: string | null;
   phone?: string | null;
   whatsapp?: string | null;
   email?: string | null;

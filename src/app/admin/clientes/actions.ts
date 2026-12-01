@@ -15,6 +15,7 @@ const schema = z.object({
   tradeName: zOptText(160),
   contactName: zOptText(120),
   document: zOptText(20).pipe(z.string().regex(/^[\d./-]*$/, "CPF/CNPJ: use apenas números, ponto, barra e hífen.").nullable()),
+  stateRegistration: zOptText(30),
   phone: zOptText(30),
   whatsapp: zOptText(30),
   email: z
@@ -34,6 +35,7 @@ const parse = (form: FormData) =>
     tradeName: str(form, "tradeName"),
     contactName: str(form, "contactName"),
     document: str(form, "document"),
+    stateRegistration: str(form, "stateRegistration"),
     phone: str(form, "phone"),
     whatsapp: str(form, "whatsapp"),
     email: str(form, "email"),

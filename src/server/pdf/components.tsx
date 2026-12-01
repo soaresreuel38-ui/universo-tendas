@@ -167,16 +167,28 @@ export function Section({ title, children, dense = false }: { title: string; chi
   );
 }
 
-/** Terceiro item: `true` ocupa a linha inteira; um número ocupa essa quantidade de colunas (com `cols`). */
-export function Grid({ items, cols = 2, dense = false }: { items: Array<[string, string | null | undefined, (boolean | number)?]>; cols?: 2 | 3; dense?: boolean }) {
-  const visible = items.filter(([, v]) => v != null && v !== "");
+type GridItem = [string, string | null | undefined, (boolean | number)?, [string, string | null | undefined]?];
+const filled = (v: string | null | undefined) => v != null && v !== "";
+
+/**
+ * Terceiro item: `true` ocupa a linha inteira; um número ocupa essa quantidade de colunas (com `cols`).
+ * Quarto item (opcional): outro rótulo/valor mostrado logo abaixo, na mesma célula (ex.: IE embaixo do CPF/CNPJ).
+ */
+export function Grid({ items, cols = 2, dense = false }: { items: GridItem[]; cols?: 2 | 3; dense?: boolean }) {
+  const visible = items.filter(([, v, , sub]) => filled(v) || filled(sub?.[1]));
   const width = (span: boolean | number | undefined) => `${(Math.min(span === true ? cols : span || 1, cols) * 100) / cols}%`;
   return (
     <View style={dense ? [s.grid, compact.grid] : s.grid}>
-      {visible.map(([label, value, span]) => (
+      {visible.map(([label, value, span, sub]) => (
         <View key={label} style={[span === true ? s.cellWide : s.cell, dense ? compact.cell : {}, { width: width(span) }]}>
           <Text style={s.label}>{label}</Text>
-          <Text style={dense ? [s.value, compact.value] : s.value}>{value}</Text>
+          <Text style={dense ? [s.value, compact.value] : s.value}>{filled(value) ? value : "—"}</Text>
+          {sub && filled(sub[1]) ? (
+            <>
+              <Text style={[s.label, { marginTop: 3 }]}>{sub[0]}</Text>
+              <Text style={dense ? [s.value, compact.value] : s.value}>{sub[1]}</Text>
+            </>
+          ) : null}
         </View>
       ))}
     </View>

@@ -58,7 +58,8 @@ export function ContractPdf({
             dense
             items={[
               ["Nome / razão social", c.customer.name, 2],
-              ["CPF / CNPJ", c.customer.document],
+              // IE (inscrição estadual) logo abaixo do CPF/CNPJ, na mesma célula.
+              ["CPF / CNPJ", c.customer.document, 1, ["IE", c.customer.stateRegistration]],
               ["Telefone", c.customer.phone],
               ["WhatsApp", c.customer.whatsapp],
               ["E-mail", c.customer.email],

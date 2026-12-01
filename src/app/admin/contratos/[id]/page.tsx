@@ -228,6 +228,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
                 items={[
                   ["Cliente", snap.customer.name],
                   ["CPF / CNPJ", snap.customer.document],
+                  ...(snap.customer.stateRegistration ? ([["IE", snap.customer.stateRegistration]] as Array<[string, string]>) : []),
                   ["Telefone", snap.customer.phone ?? snap.customer.whatsapp],
                   ["Endereço", [snap.customer.address, snap.customer.city].filter(Boolean).join(" · ") || null],
                   ["Entrega / evento", snap.rental.eventAddress],

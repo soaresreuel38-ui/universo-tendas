@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ui/forms";
 import { Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import type { ActionState } from "@/lib/action-state";
 
-type Values = { id?: string; name: string; personType?: "PF" | "PJ"; tradeName?: string | null; contactName?: string | null; document: string | null; phone: string | null; whatsapp: string | null; email: string | null; address: string | null; city?: string | null; notes: string | null };
+type Values = { id?: string; name: string; personType?: "PF" | "PJ"; tradeName?: string | null; contactName?: string | null; document: string | null; stateRegistration?: string | null; phone: string | null; whatsapp: string | null; email: string | null; address: string | null; city?: string | null; notes: string | null };
 
 export function CustomerForm({ action, initial }: { action: (s: ActionState, f: FormData) => Promise<ActionState>; initial?: Values }) {
   return (
@@ -28,6 +28,9 @@ export function CustomerForm({ action, initial }: { action: (s: ActionState, f: 
         </Field>
         <Field label="CPF / CNPJ">
           <Input name="document" maxLength={20} inputMode="numeric" defaultValue={initial?.document ?? ""} />
+        </Field>
+        <Field label="IE" hint="Inscrição estadual — só para empresas que têm. Aparece no contrato.">
+          <Input name="stateRegistration" maxLength={30} defaultValue={initial?.stateRegistration ?? ""} />
         </Field>
         <Field label="E-mail">
           <Input name="email" type="email" maxLength={160} defaultValue={initial?.email ?? ""} />

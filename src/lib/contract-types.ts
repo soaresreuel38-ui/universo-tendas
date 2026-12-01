@@ -14,6 +14,8 @@ export type ContractSnapshot = {
   customer: {
     name: string;
     document: string | null;
+    /** Inscrição estadual (IE). Ausente em contratos gerados antes do campo existir. */
+    stateRegistration?: string | null;
     phone: string | null;
     whatsapp: string | null;
     email: string | null;

@@ -61,6 +61,7 @@ async function buildSnapshot(tx: Db, rentalId: string): Promise<ContractSnapshot
     customer: {
       name: rental.customer.name,
       document: rental.customer.document,
+      stateRegistration: rental.customer.stateRegistration,
       phone: rental.customer.phone,
       whatsapp: rental.customer.whatsapp,
       email: rental.customer.email,
